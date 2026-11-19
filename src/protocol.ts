@@ -1,4 +1,5 @@
-// Server side of the wire format specified in core/include/arcade/lbnet.h. Pure functions, no I/O.
+// Server side of the wire format that the arCade game (github.com/zaxx-q/arCade) speaks: see core/include/arcade/lbnet.h there.
+// Pure functions, no I/O.
 //
 // The game is public source and its files are plain text, so nothing that arrives here can be trusted:
 // everything is checked, and the checks are the only real protection the leaderboard has.

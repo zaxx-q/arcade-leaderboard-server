@@ -1,4 +1,4 @@
-// arCade online leaderboard: a Cloudflare Worker with a D1 database. Wire format: core/include/arcade/lbnet.h.
+// arCade online leaderboard: a Cloudflare Worker with a D1 database. The client is in the arCade repository (lbnet).
 //
 //   POST /v1/register                      -> "ok|<token>"                 (once per install)
 //   POST /v1/scores   "table|player|score" -> "ok|<rank>|<players>"        (needs the token)

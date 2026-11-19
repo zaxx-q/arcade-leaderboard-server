@@ -1,5 +1,5 @@
-// Cloudflare Worker + D1 for the arCade online leaderboard. The wire format is specified in
-// core/include/arcade/lbnet.h (the C client); src/protocol.ts is its server side.
+// Cloudflare Worker + D1 for the arCade online leaderboard (the game is github.com/zaxx-q/arCade). The wire format is
+// described in README.md; src/protocol.ts implements it.
 // Requires wrangler >= 4.36 (the "ratelimits" binding).
 {
   "name": "arcade-leaderboard",
