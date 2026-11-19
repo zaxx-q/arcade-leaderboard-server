@@ -10,7 +10,7 @@ export const MAX_BODY = 512; // bytes a request body may have
 
 /**
  * New installs the whole server accepts per hour. An exact ceiling (counted in D1), unlike the Workers rate
- * limiter, which is best effort. Every fake player needs an install, so this bounds how fast the table can
+ * limiter, which is best effort. Every fake player needs an install, so this bounds how fast a table can
  * be flooded: 300 an hour is far above a class of students starting the game, and the cost of too low a
  * number is only that new players register a little later (the client retries by itself). Raise it if
  * the game gets popular.
@@ -18,19 +18,44 @@ export const MAX_BODY = 512; // bytes a request body may have
 export const MAX_REGISTRATIONS_PER_HOUR = 300;
 
 /**
- * The games the hub ranks, with the highest score each one can really reach: a bigger score is a forged
- * request. The key is the game's `id` in its GameDef. To rank a new game, add a line here and deploy BEFORE
- * releasing a client that sends it (the client throws away a score the server refuses).
- *
- * Tables are plain game ids for now. A "game:board" key (per-mode boards) is refused on purpose: board names
- * are free text, so accepting any of them would let one client create unlimited tables. When boards come
- * back, give the game a list or pattern of valid boards and extend parseTable.
+ * A game the hub ranks. `maxScore` is the highest score it can really give: a bigger one is a forged request.
+ * A game with `boards` keeps one table per board, named "<game id>:<board>" (the C client's lb_board_key), and
+ * has NO plain table; a board name that is not in the map is refused, because board names are free text in
+ * the client and accepting any of them would let one client create unlimited tables. The value is the highest
+ * score of that board.
  */
-export const GAMES: ReadonlyMap<string, number> = new Map([
-  ["beat_dodge", 2000], // perfect run = 1000 x difficulty multiplier (easy 1.0, normal 1.5, hard 2.0)
-  ["different_color", 399], // the 20 x 20 board ends the game at 399
-  ["gritty_golf", 25000], // 1000 per level, 25 levels; strokes only subtract
-  ["loop_lap", 5000], // laps: no rule limit, this is far beyond what anyone plays
+export interface Game {
+  maxScore: number;
+  boards?: ReadonlyMap<string, number>;
+}
+
+// Beat Dodge & Catch: "<mode> / <song title> / <difficulty>" (bd_board_name in beat_dodge_logic.c). A perfect
+// run scores 1000 x the difficulty multiplier (bd_chart_multiplier: easy 1.0, normal 1.5, hard 2.0).
+// A new song in assets/beatmaps/songs.txt needs its title here, and a deploy BEFORE the client that has it.
+const BEAT_DODGE_SONGS = ["Bopeebo", "Satin Panties", "Roses", "High", "Eggnog", "South", "Dad Battle", "M.I.L.F", "Thorns"];
+const BEAT_DODGE_DIFFICULTIES: ReadonlyArray<[string, number]> = [
+  ["easy", 1000],
+  ["normal", 1500],
+  ["hard", 2000],
+];
+
+function beatDodgeBoards(): ReadonlyMap<string, number> {
+  const boards = new Map<string, number>();
+  for (const mode of ["Dodge", "Catch"])
+    for (const song of BEAT_DODGE_SONGS)
+      for (const [difficulty, max] of BEAT_DODGE_DIFFICULTIES) boards.set(`${mode} / ${song} / ${difficulty}`, max);
+  return boards;
+}
+
+/**
+ * The games the hub ranks. The key is the game's `id` in its GameDef. To rank a new game, add it here and deploy
+ * BEFORE releasing a client that sends it (the client throws away a score the server refuses).
+ */
+export const GAMES: ReadonlyMap<string, Game> = new Map<string, Game>([
+  ["beat_dodge", { maxScore: 2000, boards: beatDodgeBoards() }],
+  ["different_color", { maxScore: 399 }], // the 20 x 20 board ends the game at 399
+  ["gritty_golf", { maxScore: 25000 }], // 1000 per level, 25 levels; strokes only subtract
+  ["loop_lap", { maxScore: 5000 }], // laps: no rule limit, this is far beyond what anyone plays
 ]);
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -41,10 +66,19 @@ export interface Submit {
   score: number;
 }
 
-/** The table key if it is a known game, else null. */
-export function parseTable(key: string | null): string | null {
+/** The highest score the table can hold, or null when there is no such table. */
+export function tableMaxScore(key: string | null): number | null {
   if (key === null || key.length === 0 || key.length > MAX_TABLE) return null;
-  return GAMES.has(key) ? key : null; // a Map: "constructor" or "__proto__" are not games
+  const colon = key.indexOf(":");
+  const game = GAMES.get(colon < 0 ? key : key.slice(0, colon)); // a Map: "constructor" or "__proto__" are no games
+  if (game === undefined) return null;
+  if (colon < 0) return game.boards === undefined ? game.maxScore : null; // a game with boards has no plain table
+  return game.boards?.get(key.slice(colon + 1)) ?? null; // and a game without boards has no "game:board"
+}
+
+/** The table key if there is such a table, else null. */
+export function parseTable(key: string | null): string | null {
+  return tableMaxScore(key) === null ? null : key;
 }
 
 /** 1..15 printable ASCII characters (what the game's name box allows) except '|', not only spaces. */
@@ -63,13 +97,13 @@ export function parseSubmit(body: string): Parsed<Submit> {
   if (line.includes("\n") || line.includes("\r")) return fail("bad_format");
   const fields = line.split("|");
   if (fields.length !== 3) return fail("bad_format");
-  const [tableRaw, player, scoreRaw] = fields as [string, string, string];
-  const table = parseTable(tableRaw);
-  if (table === null) return fail("bad_table");
+  const [table, player, scoreRaw] = fields as [string, string, string];
+  const max = tableMaxScore(table);
+  if (max === null) return fail("bad_table");
   if (!validPlayer(player)) return fail("bad_player");
   if (!/^[0-9]{1,9}$/.test(scoreRaw)) return fail("bad_score"); // whole and not negative
   const score = Number(scoreRaw);
-  if (score > (GAMES.get(table) ?? 0)) return fail("bad_score"); // more than the game can give
+  if (score > max) return fail("bad_score"); // more than this table can give
   return { ok: true, value: { table, player, score } };
 }
 

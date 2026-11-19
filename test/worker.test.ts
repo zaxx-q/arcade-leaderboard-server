@@ -213,7 +213,7 @@ describe("submit: ranking", () => {
 
   test("the highest score each game allows is accepted", async () => {
     const a = await register();
-    for (const [game, max] of [["beat_dodge", 2000], ["different_color", 399], ["gritty_golf", 25000], ["loop_lap", 5000]] as const)
+    for (const [game, max] of [["beat_dodge:Dodge / Bopeebo / hard", 2000], ["different_color", 399], ["gritty_golf", 25000], ["loop_lap", 5000]] as const)
       expect((await submit(a, game, "Ana", max)).status).toBe(200);
   });
 
@@ -221,6 +221,39 @@ describe("submit: ranking", () => {
     const a = await register();
     const r = await call("POST", "/v1/scores", { token: a, body: "loop_lap|Ana|10\r\n" });
     expect(r.text).toBe("ok|1|1\n");
+  });
+});
+
+describe("submit: Beat Dodge & Catch boards", () => {
+  const EASY = "beat_dodge:Dodge / Bopeebo / easy";
+  const HARD = "beat_dodge:Dodge / Bopeebo / hard";
+
+  test("every board is its own table", async () => {
+    const a = await register();
+    const b = await register();
+    expect((await submit(a, EASY, "Ana", 900)).text).toBe("ok|1|1\n");
+    expect((await submit(b, HARD, "Budi", 100)).text).toBe("ok|1|1\n"); // another board: alone on it
+    expect((await submit(b, EASY, "Budi", 950)).text).toBe("ok|1|2\n");
+    expect(scoreCount()).toBe(3);
+  });
+
+  test("the cap follows the difficulty, and there is no plain beat_dodge table", async () => {
+    const a = await register();
+    expect((await submit(a, EASY, "Ana", 1000)).status).toBe(200);
+    expect((await submit(a, EASY, "Ana", 1001)).text).toBe("err|bad_score\n");
+    expect((await submit(a, HARD, "Ana", 2000)).status).toBe(200);
+    expect((await submit(a, "beat_dodge", "Ana", 5)).text).toBe("err|bad_table\n");
+    expect((await submit(a, "beat_dodge:Dodge / Bopeebo / extreme", "Ana", 5)).text).toBe("err|bad_table\n");
+  });
+
+  test("top takes the board key percent-encoded, exactly as the C client sends it", async () => {
+    const a = await register();
+    await submit(a, HARD, "Ana", 1800);
+    const encoded = "beat_dodge%3ADodge%20%2F%20Bopeebo%20%2F%20hard"; // lbn_url_encode of the key
+    const r = await call("GET", `/v1/top?board=${encoded}&limit=50`);
+    expect(r.status).toBe(200);
+    expect(r.text).toMatch(/^ok\|1\n1\|Ana\|1800\|[0-9]+\n$/);
+    expect((await call("GET", "/v1/top?board=beat_dodge")).status).toBe(400);
   });
 });
 

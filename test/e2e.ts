@@ -80,6 +80,19 @@ for (const [name, body, status] of refusals) {
   check(`refused: ${name}`, r.status === status && r.text.startsWith("err|"), show(r));
 }
 
+// Beat Dodge & Catch keeps one table per board ("beat_dodge:<mode> / <song> / <difficulty>"), no plain table
+const BOARD = "beat_dodge:Dodge / Bopeebo / easy";
+const onBoard = await call("POST", "/v1/scores", { token, body: `${BOARD}|${NAME}|900\n` });
+check("a Beat Dodge board accepts a score", onBoard.status === 200 && /^ok\|[1-9][0-9]*\|[1-9][0-9]*\n$/.test(onBoard.text), show(onBoard));
+const plainDodge = await call("POST", "/v1/scores", { token, body: `beat_dodge|${NAME}|5\n` });
+check("there is no plain beat_dodge table", plainDodge.status === 400 && plainDodge.text === "err|bad_table\n", show(plainDodge));
+const overCap = await call("POST", "/v1/scores", { token, body: `${BOARD}|${NAME}|1001\n` });
+check("an easy board refuses more than 1000", overCap.status === 400 && overCap.text === "err|bad_score\n", show(overCap));
+const unknownBoard = await call("POST", "/v1/scores", { token, body: `beat_dodge:Dodge / Bopeebo / extreme|${NAME}|5\n` });
+check("a board that does not exist is refused", unknownBoard.status === 400 && unknownBoard.text === "err|bad_table\n", show(unknownBoard));
+const boardTop = await call("GET", `/v1/top?board=${encodeURIComponent(BOARD)}&limit=50`); // as the C client encodes it
+check("top of a board takes the %-encoded key", boardTop.status === 200 && boardTop.text.includes(`|${NAME}|900|`), show(boardTop));
+
 const badBoard = await call("GET", "/v1/top?board=nope");
 check("top of an unknown table is 400", badBoard.status === 400, show(badBoard));
 check("GET on /v1/scores is 405", (await call("GET", "/v1/scores")).status === 405);

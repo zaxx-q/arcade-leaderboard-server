@@ -11,13 +11,35 @@ import {
   parseSubmit,
   parseTable,
   submitOk,
+  tableMaxScore,
   topOk,
   validPlayer,
 } from "../src/protocol";
 
 describe("parseTable", () => {
-  test("accepts exactly the known games", () => {
-    for (const id of GAMES.keys()) expect(parseTable(id)).toBe(id);
+  const dodge = (board: string): string => `beat_dodge:${board}`;
+
+  test("a game without boards has a plain table", () => {
+    for (const [id, game] of GAMES) if (game.boards === undefined) expect(parseTable(id)).toBe(id);
+  });
+
+  test("Beat Dodge & Catch has exactly its 54 boards (9 songs x dodge/catch x 3 difficulties) and no plain table", () => {
+    const boards = GAMES.get("beat_dodge")!.boards!;
+    expect(boards.size).toBe(54);
+    for (const board of boards.keys()) expect(parseTable(dodge(board))).toBe(dodge(board));
+    expect(parseTable("beat_dodge")).toBeNull();
+  });
+
+  test("every board key fits the C client's table key (63 characters)", () => {
+    for (const board of GAMES.get("beat_dodge")!.boards!.keys()) expect(dodge(board).length).toBeLessThanOrEqual(63);
+  });
+
+  test("a board's highest score follows its difficulty: 1000, 1500, 2000", () => {
+    expect(tableMaxScore(dodge("Dodge / Bopeebo / easy"))).toBe(1000);
+    expect(tableMaxScore(dodge("Catch / M.I.L.F / normal"))).toBe(1500);
+    expect(tableMaxScore(dodge("Dodge / Thorns / hard"))).toBe(2000);
+    expect(tableMaxScore("loop_lap")).toBe(5000);
+    expect(tableMaxScore("nope")).toBeNull();
   });
 
   test("refuses everything else", () => {
@@ -28,11 +50,24 @@ describe("parseTable", () => {
       "LOOP_LAP",
       " loop_lap",
       "loop_lap ",
-      "loop_lap:Easy", // per-mode boards are not accepted yet
-      "beat_dodge:Dodge / Bopeebo / hard",
+      "loop_lap:Easy", // a game without boards has no "game:board"
+      "different_color:Dodge / Bopeebo / hard",
+      dodge("Dodge / Bopeebo / extreme"), // a difficulty that does not exist
+      dodge("Dodge / Bopeebo / Hard"), // case matters
+      dodge("dodge / Bopeebo / hard"),
+      dodge("Dodge / Bopeebo / hard "),
+      dodge(" Dodge / Bopeebo / hard"),
+      dodge("Dodge / Unknown Song / hard"),
+      dodge("Dodge / Bopeebo"),
+      dodge("Dodge / Bopeebo / hard / x"),
+      dodge("Race / Bopeebo / hard"),
+      dodge(""),
+      "beat_dodge:",
       "constructor", // a plain object would answer to these
       "__proto__",
       "toString",
+      "constructor:x",
+      "__proto__:x",
       "x".repeat(64),
       "loop_lap\n",
     ])
@@ -75,8 +110,11 @@ describe("parseSubmit", () => {
     expect(parseSubmit("loop_lap|a|5001")).toEqual({ ok: false, reason: "bad_score" });
     expect(parseSubmit("different_color|a|399").ok).toBe(true);
     expect(parseSubmit("different_color|a|400").ok).toBe(false);
-    expect(parseSubmit("beat_dodge|a|2000").ok).toBe(true);
-    expect(parseSubmit("beat_dodge|a|2001").ok).toBe(false);
+    for (const [difficulty, max] of [["easy", 1000], ["normal", 1500], ["hard", 2000]] as const) {
+      expect(parseSubmit(`beat_dodge:Dodge / Bopeebo / ${difficulty}|a|${max}`).ok).toBe(true);
+      expect(parseSubmit(`beat_dodge:Dodge / Bopeebo / ${difficulty}|a|${max + 1}`)).toEqual({ ok: false, reason: "bad_score" });
+    }
+    expect(parseSubmit("beat_dodge|a|5")).toEqual({ ok: false, reason: "bad_table" }); // no plain table any more
     expect(parseSubmit("gritty_golf|a|25000").ok).toBe(true);
     expect(parseSubmit("gritty_golf|a|25001").ok).toBe(false);
     expect(parseSubmit("loop_lap|a|0").ok).toBe(true);
