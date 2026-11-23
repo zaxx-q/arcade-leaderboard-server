@@ -2,7 +2,7 @@
 
 Server leaderboard online untuk game [arCade](https://github.com/zaxx-q/arCade): Cloudflare Worker + database D1. Repositori ini terpisah dari game supaya repositori game tetap berisi C saja. Klien C ada di repositori game (modul `lbnet` di `core/` dan transport libcurl di `app/`); format datanya sama dengan yang ditulis di sini.
 
-URL yang sedang berjalan: `https://arcade-leaderboard.zaxxqgeminicli.workers.dev` (publik; subdomain `workers.dev` mengikuti akun Cloudflare).
+URL yang sedang berjalan: `https://arcade-leaderboard.zaxx-q.workers.dev` (publik; subdomain `workers.dev` mengikuti akun Cloudflare).
 
 ## Protokol
 
