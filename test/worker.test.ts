@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, test } from "bun:test";
 import server, { handle } from "../src/index";
 import type { Env, RateLimiter } from "../src/env";
-import { MAX_REGISTRATIONS_PER_HOUR, TOP_MAX, hashToken } from "../src/protocol";
+import { GAMES, MAX_REGISTRATIONS_PER_HOUR, TOP_MAX, hashToken } from "../src/protocol";
 import { freshDatabase } from "./d1-shim";
 
 class Limiter implements RateLimiter {
@@ -224,6 +224,16 @@ describe("submit: ranking", () => {
       expect((await submit(a, game, "Ana", max)).status).toBe(200);
   });
 
+  test("every game of the hub takes its highest score through the whole API", async () => {
+    const a = await register();
+    for (const [id, game] of GAMES) {
+      const table = game.boards === undefined ? id : `${id}:${[...game.boards.keys()][0]}`;
+      const max = game.boards === undefined ? game.maxScore : [...game.boards.values()][0]!;
+      expect((await submit(a, table, "Ana", max)).text).toBe("ok|1|1\n");
+      expect((await submit(a, table, "Ana", max + 1)).status).toBe(400);
+    }
+  });
+
   test("sandbox and synthwave_city rank like any other game: best score per install, best first", async () => {
     const [a, b] = [await register(), await register()];
     for (const game of ["sandbox", "synthwave_city"]) {
@@ -288,6 +298,10 @@ describe("submit: refusals are 4xx, final, and write nothing", () => {
     ["sandbox|a|49601", "bad_score"],
     ["synthwave_city|a|1000001", "bad_score"],
     ["sandbox:Easy|a|1", "bad_table"],
+    ["tower_stacker|a|1024", "bad_score"],
+    ["master_juggler|a|33", "bad_score"],
+    ["sort_it|a|901", "bad_score"],
+    ["time_shooter|a|1000001", "bad_score"],
     ["loop_lap|a|-1", "bad_score"],
     ["loop_lap|a|1.5", "bad_score"],
     ["loop_lap|a|", "bad_score"],

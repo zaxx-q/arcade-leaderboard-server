@@ -84,6 +84,44 @@ describe("parseTable", () => {
   });
 });
 
+describe("the games of the hub", () => {
+  // Every game of the hub, games/ and deferred/, with the highest score its rules (or, for the games whose rules
+  // have no limit, a wide ceiling) allow. Written out here on purpose: a cap changed by accident fails.
+  const CAPS: ReadonlyArray<[string, number]> = [
+    ["absorb_grow", 10000],
+    ["bw_reflex", 100000],
+    ["different_color", 399],
+    ["echo_maze", 3000],
+    ["ghost_loop", 9000],
+    ["gritty_golf", 25000],
+    ["laser_mirrors", 12000],
+    ["loop_lap", 5000],
+    ["master_juggler", 32],
+    ["new_star", 512],
+    ["post_it", 256],
+    ["sandbox", 49600],
+    ["sort_it", 900],
+    ["spike_dart", 64],
+    ["synthwave_city", 1_000_000],
+    ["time_shooter", 1_000_000],
+    ["tower_stacker", 1023],
+  ];
+
+  test("exactly these games exist: these 17 plus Beat Dodge & Catch, which has boards", () => {
+    expect([...GAMES.keys()].sort()).toEqual([...CAPS.map(([id]) => id), "beat_dodge"].sort());
+  });
+
+  test("each takes its highest score and refuses one more", () => {
+    for (const [id, max] of CAPS) {
+      expect(tableMaxScore(id)).toBe(max);
+      expect(parseSubmit(`${id}|a|${max}`).ok).toBe(true);
+      expect(parseSubmit(`${id}|a|${max + 1}`)).toEqual({ ok: false, reason: "bad_score" });
+      expect(parseSubmit(`${id}|a|0`).ok).toBe(true);
+      expect(parseTable(`${id}:Easy`)).toBeNull(); // none of them has boards
+    }
+  });
+});
+
 describe("validPlayer", () => {
   test("accepts printable ASCII up to 15 characters", () => {
     for (const ok of ["a", "Ana", "Budi Santoso", "x".repeat(MAX_NAME), "~!@#$%^&*()", "a b"])
