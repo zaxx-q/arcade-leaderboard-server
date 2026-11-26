@@ -19,7 +19,8 @@ export const MAX_BODY = 512; // bytes a request body may have
 export const MAX_REGISTRATIONS_PER_HOUR = 300;
 
 /**
- * A game the hub ranks. `maxScore` is the highest score it can really give: a bigger one is a forged request.
+ * A game whose scores the hub uploads (all of them: the hub has no unranked games). `maxScore` is the highest score
+ * it can really give: a bigger one is a forged request.
  * A game with `boards` keeps one table per board, named "<game id>:<board>" (the C client's lb_board_key), and
  * has NO plain table; a board name that is not in the map is refused, because board names are free text in
  * the client and accepting any of them would let one client create unlimited tables. The value is the highest
@@ -49,14 +50,19 @@ function beatDodgeBoards(): ReadonlyMap<string, number> {
 }
 
 /**
- * The games the hub ranks. The key is the game's `id` in its GameDef. To rank a new game, add it here and deploy
- * BEFORE releasing a client that sends it (the client throws away a score the server refuses).
+ * The games the server takes scores for. The key is the game's `id` in its GameDef. To take a new game, add it here
+ * and deploy BEFORE releasing a client that sends it (the client throws away a score the server refuses).
  */
 export const GAMES: ReadonlyMap<string, Game> = new Map<string, Game>([
   ["beat_dodge", { maxScore: 2000, boards: beatDodgeBoards() }],
   ["different_color", { maxScore: 399 }], // the 20 x 20 board ends the game at 399
   ["gritty_golf", { maxScore: 25000 }], // 1000 per level, 25 levels; strokes only subtract
   ["loop_lap", { maxScore: 5000 }], // laps: no rule limit, this is far beyond what anyone plays
+  ["sandbox", { maxScore: 49600 }], // cells filled; the world is 320 x 155 cells (SBX_W x SBX_H in sandbox_logic.h)
+  // Whole kilometres flown. The flight never ends, so there is no rule limit; this is a ceiling far beyond what
+  // anyone flies: the top speed is 45 m/s x (1 + 1500 m / 300 m) x 3.5 (boost) x 4 (mouse wheel) = 3780 m/s, and
+  // 1 000 000 km at that speed, held without a pause, would take about 73 hours.
+  ["synthwave_city", { maxScore: 1_000_000 }],
 ]);
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };

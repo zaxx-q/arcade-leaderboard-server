@@ -42,6 +42,15 @@ describe("parseTable", () => {
     expect(tableMaxScore("nope")).toBeNull();
   });
 
+  test("every game of the hub has a plain table: the endless ones too (sandbox, synthwave_city)", () => {
+    expect(parseTable("sandbox")).toBe("sandbox");
+    expect(parseTable("synthwave_city")).toBe("synthwave_city");
+    expect(tableMaxScore("sandbox")).toBe(320 * 155); // every cell of the world filled
+    expect(tableMaxScore("synthwave_city")).toBe(1_000_000);
+    expect(parseTable("sandbox:Easy")).toBeNull(); // neither has boards
+    expect(parseTable("synthwave_city:Easy")).toBeNull();
+  });
+
   test("refuses everything else", () => {
     for (const bad of [
       null,
@@ -118,6 +127,11 @@ describe("parseSubmit", () => {
     expect(parseSubmit("gritty_golf|a|25000").ok).toBe(true);
     expect(parseSubmit("gritty_golf|a|25001").ok).toBe(false);
     expect(parseSubmit("loop_lap|a|0").ok).toBe(true);
+    expect(parseSubmit("sandbox|a|49600").ok).toBe(true);
+    expect(parseSubmit("sandbox|a|49601")).toEqual({ ok: false, reason: "bad_score" });
+    expect(parseSubmit("synthwave_city|a|1000000").ok).toBe(true);
+    expect(parseSubmit("synthwave_city|a|1000001")).toEqual({ ok: false, reason: "bad_score" });
+    expect(parseSubmit("synthwave_city|a|0").ok).toBe(true);
   });
 
   test("the score must be a plain whole number", () => {

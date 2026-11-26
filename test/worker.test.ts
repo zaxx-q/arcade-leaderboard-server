@@ -213,8 +213,28 @@ describe("submit: ranking", () => {
 
   test("the highest score each game allows is accepted", async () => {
     const a = await register();
-    for (const [game, max] of [["beat_dodge:Dodge / Bopeebo / hard", 2000], ["different_color", 399], ["gritty_golf", 25000], ["loop_lap", 5000]] as const)
+    for (const [game, max] of [
+      ["beat_dodge:Dodge / Bopeebo / hard", 2000],
+      ["different_color", 399],
+      ["gritty_golf", 25000],
+      ["loop_lap", 5000],
+      ["sandbox", 49600],
+      ["synthwave_city", 1_000_000],
+    ] as const)
       expect((await submit(a, game, "Ana", max)).status).toBe(200);
+  });
+
+  test("sandbox and synthwave_city rank like any other game: best score per install, best first", async () => {
+    const [a, b] = [await register(), await register()];
+    for (const game of ["sandbox", "synthwave_city"]) {
+      expect((await submit(a, game, "Ana", 100)).text).toBe("ok|1|1\n");
+      expect((await submit(b, game, "Budi", 300)).text).toBe("ok|1|2\n");
+      expect((await submit(a, game, "Ana", 50)).text).toBe("ok|2|2\n"); // a worse run changes nothing
+      const top = await call("GET", `/v1/top?board=${game}`);
+      expect(top.text.startsWith("ok|2\n1|Budi|300|")).toBe(true);
+      expect(top.text).toContain("\n2|Ana|100|");
+    }
+    expect(scoreCount()).toBe(4);
   });
 
   test("a CRLF line end is fine", async () => {
@@ -265,6 +285,9 @@ describe("submit: refusals are 4xx, final, and write nothing", () => {
     ["__proto__|a|1", "bad_table"],
     ["loop_lap|a|5001", "bad_score"],
     ["different_color|a|400", "bad_score"],
+    ["sandbox|a|49601", "bad_score"],
+    ["synthwave_city|a|1000001", "bad_score"],
+    ["sandbox:Easy|a|1", "bad_table"],
     ["loop_lap|a|-1", "bad_score"],
     ["loop_lap|a|1.5", "bad_score"],
     ["loop_lap|a|", "bad_score"],
