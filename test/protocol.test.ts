@@ -88,10 +88,10 @@ describe("the games of the hub", () => {
   // Every game of the hub, games/ and deferred/, with the highest score its rules (or, for the games whose rules
   // have no limit, a wide ceiling) allow. Written out here on purpose: a cap changed by accident fails.
   const CAPS: ReadonlyArray<[string, number]> = [
-    ["absorb_grow", 10000],
+    ["absorb_grow", 999_999_999],
     ["bw_reflex", 100000],
     ["different_color", 399],
-    ["echo_maze", 3000],
+    ["echo_maze", 14_280],
     ["ghost_loop", 9000],
     ["gritty_golf", 25000],
     ["laser_mirrors", 12000],
@@ -103,12 +103,19 @@ describe("the games of the hub", () => {
     ["sort_it", 900],
     ["spike_dart", 64],
     ["synthwave_city", 1_000_000],
-    ["time_shooter", 1_000_000],
+    ["time_shooter", 10_000_000],
     ["tower_stacker", 1023],
   ];
 
   test("exactly these games exist: these 17 plus Beat Dodge & Catch, which has boards", () => {
     expect([...GAMES.keys()].sort()).toEqual([...CAPS.map(([id]) => id), "beat_dodge"].sort());
+  });
+
+  test("scores that the overhauled games really give are taken (the old caps threw them away for good)", () => {
+    expect(parseSubmit("absorb_grow|Ana|1835036").ok).toBe(true); // a real run: the old cap was 10 000
+    expect(parseSubmit("echo_maze|Ana|4473").ok).toBe(true); // a clean-ish run is worth over 3000 now, and a lost run counts
+    expect(parseSubmit("echo_maze|Ana|14281")).toEqual({ ok: false, reason: "bad_score" }); // more than six perfect levels and the win
+    expect(parseSubmit("absorb_grow|Ana|1000000000")).toEqual({ ok: false, reason: "bad_score" }); // 10 digits: not on the wire
   });
 
   test("each takes its highest score and refuses one more", () => {

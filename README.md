@@ -32,7 +32,7 @@ Requirements: `bun`, `wrangler` >= 4.36 (for the `ratelimits` binding), and a co
 
 ```sh
 bun install
-bun test              # 79 tests: the protocol, the real SQL through bun:sqlite, every refusal path
+bun test              # 83 tests: the protocol, the real SQL through bun:sqlite, every refusal path
 bun run typecheck
 ```
 
@@ -53,7 +53,7 @@ After that: edit the code, run `bun test`, then `bun run deploy`. A schema chang
 
 ## Adding a game or a song
 
-- **A new game**: add one entry to `GAMES` (`src/protocol.ts`) with the game's `id` and the highest score it can really give. The hub records and uploads the score of every game (there are no unranked games), so a game with no entry here has its scores refused. Use the highest score the rules allow; for a game whose rules have no limit (Synthwave City, Time Shooter), pick a ceiling far beyond anything anyone plays and say in the comment how you got it. A cap that is too low throws real scores away for good.
+- **A new game**: add one entry to `GAMES` (`src/protocol.ts`) with the game's `id` and the highest score it can really give. The hub records and uploads the score of every game (there are no unranked games), so a game with no entry here has its scores refused. Use the highest score the rules allow; for a game whose rules have no limit (Absorb and Grow, Synthwave City, Time Shooter), pick a ceiling far beyond anything anyone plays and say in the comment how you got it; if the score can grow without bound, the ceiling is the largest number the wire format carries, 999 999 999 (`parseSubmit` takes 1 to 9 digits). A cap that is too low throws real scores away for good. **When a game's scoring changes, re-derive its cap too** (and deploy first): an old cap refuses every score above it, and the client never sends that score again.
 - **Games with per-mode boards** (currently only Beat Dodge & Catch): the boards are `"<mode> / <song title> / <difficulty>"`, exactly like `bd_board_name` in the game. Only 54 boards are valid: 9 songs x Dodge/Catch x easy/normal/hard, with highest scores of 1000, 1500 and 2000 following the difficulty multiplier. A game that has boards has **no** plain table. A new song in `assets/beatmaps/songs.txt` must be added to `BEAT_DODGE_SONGS`. Board names are free text in the client, so accepting any name would let a single client create unlimited tables.
 - Always **deploy the server first**, then release the client that sends that game or song: the client discards scores the server refuses.
 

@@ -224,6 +224,13 @@ describe("submit: ranking", () => {
       expect((await submit(a, game, "Ana", max)).status).toBe(200);
   });
 
+  test("a real Absorb and Grow run of 1 835 036 is accepted, ranked and listed", async () => {
+    const a = await register();
+    expect((await submit(a, "absorb_grow", "Ana", 1_835_036)).text).toBe("ok|1|1\n");
+    const top = await call("GET", "/v1/top?board=absorb_grow");
+    expect(top.text.startsWith("ok|1\n1|Ana|1835036|")).toBe(true);
+  });
+
   test("every game of the hub takes its highest score through the whole API", async () => {
     const a = await register();
     for (const [id, game] of GAMES) {
@@ -301,7 +308,9 @@ describe("submit: refusals are 4xx, final, and write nothing", () => {
     ["tower_stacker|a|1024", "bad_score"],
     ["master_juggler|a|33", "bad_score"],
     ["sort_it|a|901", "bad_score"],
-    ["time_shooter|a|1000001", "bad_score"],
+    ["time_shooter|a|10000001", "bad_score"],
+    ["echo_maze|a|14281", "bad_score"],
+    ["absorb_grow|a|1000000000", "bad_score"],
     ["loop_lap|a|-1", "bad_score"],
     ["loop_lap|a|1.5", "bad_score"],
     ["loop_lap|a|", "bad_score"],
